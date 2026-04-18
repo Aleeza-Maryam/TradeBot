@@ -14,7 +14,7 @@ namespace TradeBot.Models
         public decimal NetworkFeePercent { get; set; }
         public string Blockchain { get; set; }
         public bool IsDefi { get; set; }
-
+        public Portfolio Portfolio { get; set; }
         public CryptoAsset()
         {
             Blockchain = "Unknown";

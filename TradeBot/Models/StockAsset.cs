@@ -15,6 +15,8 @@ namespace TradeBot.Models
         public string Exchange { get; set; }
         public string Sector { get; set; }
         public decimal CommissionFee { get; set; }
+        // Yeh line add karo
+        public Portfolio Portfolio { get; set; }
 
         public StockAsset()
         {

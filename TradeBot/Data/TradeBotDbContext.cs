@@ -1,21 +1,19 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Data.Entity;
-
-using System.Runtime.Remoting.Contexts;
 using TradeBot.Models;
 
 namespace TradeBot.Data
 {
-    // EF6 ka DbContext — .NET Framework 4.7/4.8 ke liye
     public class TradeBotDbContext : DbContext
     {
-        // Connection string App.config se aayegi
         public TradeBotDbContext() : base("name=TradeBotDB")
         {
+            // MIGRATIONS COMPLETELY DISABLE KARO
+            Database.SetInitializer<TradeBotDbContext>(new CreateDatabaseIfNotExists<TradeBotDbContext>());
         }
 
-        // Yeh saare DB tables hain
         public DbSet<User> Users { get; set; }
         public DbSet<Portfolio> Portfolios { get; set; }
         public DbSet<Wallet> Wallets { get; set; }
@@ -27,11 +25,9 @@ namespace TradeBot.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            // ── USER ──────────────────────────────────────────
+            // ── USER ──────────────────────────────────────────────
             modelBuilder.Entity<User>()
                 .HasKey(u => u.Id);
-            modelBuilder.Entity<User>()
-                .HasIndex(u => u.Username).IsUnique();
             modelBuilder.Entity<User>()
                 .Property(u => u.Username)
                 .IsRequired()
@@ -44,47 +40,20 @@ namespace TradeBot.Data
                 .Property(u => u.PasswordHash)
                 .IsRequired();
 
-            // ── PORTFOLIO ─────────────────────────────────────
+            // ── PORTFOLIO ──────────────────────────────────────────
             modelBuilder.Entity<Portfolio>()
                 .HasKey(p => p.Id);
             modelBuilder.Entity<Portfolio>()
+                .Property(p => p.Id)
+                .HasDatabaseGeneratedOption(DatabaseGeneratedOption.Identity);
+            modelBuilder.Entity<Portfolio>()
                 .Property(p => p.Name)
                 .HasMaxLength(100);
-
-            // One User → One Portfolio
             modelBuilder.Entity<Portfolio>()
-                .HasRequired(p => p.User)
-                .WithOptional(u => u.Portfolio)
-                .WillCascadeOnDelete(true);
+                .Property(p => p.UserId)
+                .IsRequired();
 
-            // One Portfolio → One Wallet
-            modelBuilder.Entity<Portfolio>()
-                .HasRequired(p => p.Wallet)
-                .WithRequiredPrincipal()
-                .WillCascadeOnDelete(true);
-
-            // One Portfolio → Many CryptoAssets
-            modelBuilder.Entity<Portfolio>()
-                .HasMany(p => p.CryptoAssets)
-                .WithRequired()
-                .HasForeignKey(c => c.PortfolioId)
-                .WillCascadeOnDelete(true);
-
-            // One Portfolio → Many StockAssets
-            modelBuilder.Entity<Portfolio>()
-                .HasMany(p => p.StockAssets)
-                .WithRequired()
-                .HasForeignKey(s => s.PortfolioId)
-                .WillCascadeOnDelete(true);
-
-            // One Portfolio → Many Transactions
-            modelBuilder.Entity<Portfolio>()
-                .HasMany(p => p.Transactions)
-                .WithRequired(t => t.Portfolio)
-                .HasForeignKey(t => t.PortfolioId)
-                .WillCascadeOnDelete(true);
-
-            // ── WALLET ────────────────────────────────────────
+            // ── WALLET ─────────────────────────────────────────────
             modelBuilder.Entity<Wallet>()
                 .HasKey(w => w.Id);
             modelBuilder.Entity<Wallet>()
@@ -93,8 +62,13 @@ namespace TradeBot.Data
             modelBuilder.Entity<Wallet>()
                 .Property(w => w.Currency)
                 .HasMaxLength(10);
+            modelBuilder.Entity<Wallet>()
+                .HasRequired(w => w.Portfolio)
+                .WithMany()
+                .HasForeignKey(w => w.PortfolioId)
+                .WillCascadeOnDelete(false);
 
-            // ── CRYPTO ASSET ──────────────────────────────────
+            // ── CRYPTO ASSET ───────────────────────────────────────
             modelBuilder.Entity<CryptoAsset>()
                 .HasKey(a => a.Id);
             modelBuilder.Entity<CryptoAsset>()
@@ -116,8 +90,13 @@ namespace TradeBot.Data
             modelBuilder.Entity<CryptoAsset>()
                 .Property(a => a.Blockchain)
                 .HasMaxLength(50);
+            modelBuilder.Entity<CryptoAsset>()
+                .HasRequired(c => c.Portfolio)
+                .WithMany(p => p.CryptoAssets)
+                .HasForeignKey(c => c.PortfolioId)
+                .WillCascadeOnDelete(true);
 
-            // ── STOCK ASSET ───────────────────────────────────
+            // ── STOCK ASSET ────────────────────────────────────────
             modelBuilder.Entity<StockAsset>()
                 .HasKey(a => a.Id);
             modelBuilder.Entity<StockAsset>()
@@ -139,8 +118,13 @@ namespace TradeBot.Data
             modelBuilder.Entity<StockAsset>()
                 .Property(a => a.Sector)
                 .HasMaxLength(50);
+            modelBuilder.Entity<StockAsset>()
+                .HasRequired(s => s.Portfolio)
+                .WithMany(p => p.StockAssets)
+                .HasForeignKey(s => s.PortfolioId)
+                .WillCascadeOnDelete(true);
 
-            // ── TRANSACTION ───────────────────────────────────
+            // ── TRANSACTION ────────────────────────────────────────
             modelBuilder.Entity<Transaction>()
                 .HasKey(t => t.Id);
             modelBuilder.Entity<Transaction>()
@@ -165,6 +149,11 @@ namespace TradeBot.Data
             modelBuilder.Entity<Transaction>()
                 .Property(t => t.Notes)
                 .HasMaxLength(500);
+            modelBuilder.Entity<Transaction>()
+                .HasRequired(t => t.Portfolio)
+                .WithMany(p => p.Transactions)
+                .HasForeignKey(t => t.PortfolioId)
+                .WillCascadeOnDelete(true);
         }
     }
 }

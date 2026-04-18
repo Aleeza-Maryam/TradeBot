@@ -1,10 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+﻿using System.Collections.Generic;
+using TradeBot.Models;
 
 namespace TradeBot.Interfaces
 {
-    // INTERFACE: ITradable
+    // ITradable: Har tradable asset yeh implement karega
     public interface ITradable
     {
         bool CanBuy(decimal amount, decimal walletBalance);
@@ -13,41 +12,41 @@ namespace TradeBot.Interfaces
         void Sell(decimal amount);
     }
 
-    // INTERFACE: IReportable
+    // IReportable: Jo bhi report mein aayega
     public interface IReportable
     {
         string GenerateReport();
     }
 
-    // INTERFACE: IRepository (Generic)
+    // IRepository: Generic CRUD — .NET Framework mein async nahi
     public interface IRepository<T> where T : class
     {
-        Task<T> GetByIdAsync(int id);
-        Task<IEnumerable<T>> GetAllAsync();
-        Task AddAsync(T entity);
-        Task UpdateAsync(T entity);
-        Task DeleteAsync(int id);
-        Task SaveChangesAsync();
+        T GetById(int id);
+        IEnumerable<T> GetAll();
+        void Add(T entity);
+        void Update(T entity);
+        void Delete(int id);
+        void SaveChanges();
     }
 
-    // INTERFACE: IUserRepository
-    public interface IUserRepository : IRepository<Models.User>
+    // IUserRepository
+    public interface IUserRepository : IRepository<User>
     {
-        Task<Models.User> GetByUsernameAsync(string username);
-        Task<bool> UsernameExistsAsync(string username);
+        User GetByUsername(string username);
+        bool UsernameExists(string username);
     }
 
-    // INTERFACE: IPortfolioRepository
-    public interface IPortfolioRepository : IRepository<Models.Portfolio>
+    // IPortfolioRepository
+    public interface IPortfolioRepository : IRepository<Portfolio>
     {
-        Task<Models.Portfolio> GetByUserIdAsync(int userId);
-        Task<Models.Portfolio> GetWithAssetsAsync(int portfolioId);
+        Portfolio GetByUserId(int userId);
+        Portfolio GetWithAssets(int portfolioId);
     }
 
-    // INTERFACE: ITransactionRepository
-    public interface ITransactionRepository : IRepository<Models.Transaction>
+    // ITransactionRepository
+    public interface ITransactionRepository : IRepository<Transaction>
     {
-        Task<IEnumerable<Models.Transaction>> GetByPortfolioIdAsync(int portfolioId);
-        Task<IEnumerable<Models.Transaction>> GetBySymbolAsync(int portfolioId, string symbol);
+        IEnumerable<Transaction> GetByPortfolioId(int portfolioId);
+        IEnumerable<Transaction> GetBySymbol(int portfolioId, string symbol);
     }
 }

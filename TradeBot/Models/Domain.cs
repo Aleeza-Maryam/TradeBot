@@ -26,15 +26,18 @@ namespace TradeBot.Models
         public virtual Portfolio Portfolio { get; set; }
     }
 
-    // User ka portfolio
+    // User ka portfolio - YAHI CHANGE HUA HAI
     public class Portfolio
     {
+        [System.ComponentModel.DataAnnotations.Key]
+        [System.ComponentModel.DataAnnotations.Schema.DatabaseGenerated(System.ComponentModel.DataAnnotations.Schema.DatabaseGeneratedOption.Identity)]
         public int Id { get; set; }
+
         public int UserId { get; set; }
         public string Name { get; set; }
         public DateTime CreatedAt { get; set; }
 
-        public virtual User User { get; set; }
+        // Navigation properties
         public virtual Wallet Wallet { get; set; }
         public virtual List<Transaction> Transactions { get; set; }
         public virtual List<CryptoAsset> CryptoAssets { get; set; }
@@ -44,36 +47,33 @@ namespace TradeBot.Models
         {
             Name = "My Portfolio";
             CreatedAt = DateTime.UtcNow;
-            Wallet = new Wallet(10000);
             Transactions = new List<Transaction>();
             CryptoAssets = new List<CryptoAsset>();
             StockAssets = new List<StockAsset>();
         }
 
-        // POLYMORPHISM: Saare assets ek List<Asset> mein aa jaate hain
         public List<Asset> GetAllAssets()
         {
-            List<Asset> all = new List<Asset>();
-            foreach (var crypto in CryptoAssets) all.Add(crypto);
-            foreach (var stock in StockAssets) all.Add(stock);
+            var all = new List<Asset>();
+            all.AddRange(CryptoAssets);
+            all.AddRange(StockAssets);
             return all;
         }
 
-        // POLYMORPHISM: Ek loop mein saari value calculate hoti hai
         public decimal GetTotalValue()
         {
             decimal assetValue = 0;
             foreach (Asset asset in GetAllAssets())
-            {
                 assetValue += asset.CalculateValue();
-            }
-            return assetValue + Wallet.Balance;
+            return assetValue + (Wallet != null ? Wallet.Balance : 0);
         }
 
         public override string ToString()
         {
             return string.Format("Portfolio '{0}' | Wallet: ${1:F2} | Total: ${2:F2}",
-                Name, Wallet.Balance, GetTotalValue());
+                Name,
+                Wallet != null ? Wallet.Balance : 0,
+                GetTotalValue());
         }
     }
 
