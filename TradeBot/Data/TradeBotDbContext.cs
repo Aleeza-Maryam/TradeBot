@@ -10,7 +10,7 @@ namespace TradeBot.Data
     {
         public TradeBotDbContext() : base("name=TradeBotDB")
         {
-            // MIGRATIONS COMPLETELY DISABLE KARO
+            // COMPLETELY DISABLE MIGRATIONS
             Database.SetInitializer<TradeBotDbContext>(new CreateDatabaseIfNotExists<TradeBotDbContext>());
         }
 
@@ -25,7 +25,7 @@ namespace TradeBot.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            // ── USER ──────────────────────────────────────────────
+            // ── USER CONFIGURATION ──────────────────────────────────
             modelBuilder.Entity<User>()
                 .HasKey(u => u.Id);
             modelBuilder.Entity<User>()
@@ -40,7 +40,7 @@ namespace TradeBot.Data
                 .Property(u => u.PasswordHash)
                 .IsRequired();
 
-            // ── PORTFOLIO ──────────────────────────────────────────
+            // ── PORTFOLIO CONFIGURATION ─────────────────────────────
             modelBuilder.Entity<Portfolio>()
                 .HasKey(p => p.Id);
             modelBuilder.Entity<Portfolio>()
@@ -53,7 +53,7 @@ namespace TradeBot.Data
                 .Property(p => p.UserId)
                 .IsRequired();
 
-            // ── WALLET ─────────────────────────────────────────────
+            // ── WALLET CONFIGURATION ────────────────────────────────
             modelBuilder.Entity<Wallet>()
                 .HasKey(w => w.Id);
             modelBuilder.Entity<Wallet>()
@@ -68,7 +68,7 @@ namespace TradeBot.Data
                 .HasForeignKey(w => w.PortfolioId)
                 .WillCascadeOnDelete(false);
 
-            // ── CRYPTO ASSET ───────────────────────────────────────
+            // ── CRYPTO ASSET CONFIGURATION ──────────────────────────
             modelBuilder.Entity<CryptoAsset>()
                 .HasKey(a => a.Id);
             modelBuilder.Entity<CryptoAsset>()
@@ -96,7 +96,7 @@ namespace TradeBot.Data
                 .HasForeignKey(c => c.PortfolioId)
                 .WillCascadeOnDelete(true);
 
-            // ── STOCK ASSET ────────────────────────────────────────
+            // ── STOCK ASSET CONFIGURATION ───────────────────────────
             modelBuilder.Entity<StockAsset>()
                 .HasKey(a => a.Id);
             modelBuilder.Entity<StockAsset>()
@@ -124,7 +124,7 @@ namespace TradeBot.Data
                 .HasForeignKey(s => s.PortfolioId)
                 .WillCascadeOnDelete(true);
 
-            // ── TRANSACTION ────────────────────────────────────────
+            // ── TRANSACTION CONFIGURATION ───────────────────────────
             modelBuilder.Entity<Transaction>()
                 .HasKey(t => t.Id);
             modelBuilder.Entity<Transaction>()

@@ -6,16 +6,17 @@ using System.Threading.Tasks;
 
 namespace TradeBot.Models
 {
-    // INHERITANCE: Asset class se inherit kar raha hai
+    // INHERITANCE: Inheriting from the Asset class
     public class StockAsset : Asset
     {
-        // Yeh properties sirf Stocks mein hoti hain
+        // These properties are specific to Stocks
         public decimal DividendYield { get; set; }
         public decimal PriceEarningsRatio { get; set; }
         public string Exchange { get; set; }
         public string Sector { get; set; }
         public decimal CommissionFee { get; set; }
-        // Yeh line add karo
+
+        // Navigation property for the Portfolio
         public Portfolio Portfolio { get; set; }
 
         public StockAsset()
@@ -30,20 +31,20 @@ namespace TradeBot.Models
             get { return "Stock"; }
         }
 
-        // POLYMORPHISM: Stock ka value simple hai
+        // POLYMORPHISM: Calculating basic stock value
         public override decimal CalculateValue()
         {
             return Quantity * CurrentPrice;
         }
 
-        // Stock mein buy karte waqt Commission Fee lagti hai
+        // Stocks require a Commission Fee during a purchase
         public override bool CanBuy(decimal amount, decimal walletBalance)
         {
             decimal totalCost = (amount * CurrentPrice) + CommissionFee;
             return amount > 0 && walletBalance >= totalCost;
         }
 
-        // Market update mein stock ki info aati hai
+        // Market update includes specific stock exchange and financial data
         public override string GetMarketUpdate()
         {
             Random rand = new Random();
@@ -59,13 +60,13 @@ namespace TradeBot.Models
                 string.Format(",DividendYield={0:F2}%,Exchange={1},Sector={2}", DividendYield, Exchange, Sector);
         }
 
-        // Har saal kitna dividend milega
+        // Calculates the projected annual dividend income
         public decimal GetAnnualDividendIncome()
         {
             return CalculateValue() * (DividendYield / 100);
         }
 
-        // Commission ke saath total cost
+        // Calculates total cost including the commission fee
         public decimal GetEffectiveCost(decimal amount)
         {
             return (amount * CurrentPrice) + CommissionFee;

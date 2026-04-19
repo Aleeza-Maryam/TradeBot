@@ -6,15 +6,16 @@ using System.Threading.Tasks;
 
 namespace TradeBot.Models
 {
-    // INHERITANCE: Asset class se inherit kar raha hai
+    // INHERITANCE: Inheriting from the Asset class
     public class CryptoAsset : Asset
     {
-        // Yeh properties sirf Crypto mein hoti hain
+        // These properties are specific to Crypto assets
         public decimal GasFee { get; set; }
         public decimal NetworkFeePercent { get; set; }
         public string Blockchain { get; set; }
         public bool IsDefi { get; set; }
         public Portfolio Portfolio { get; set; }
+
         public CryptoAsset()
         {
             Blockchain = "Unknown";
@@ -25,13 +26,13 @@ namespace TradeBot.Models
             get { return "Crypto"; }
         }
 
-        // POLYMORPHISM: Asset ki CalculateValue() yahan override ho rahi hai
+        // POLYMORPHISM: Overriding the Asset's CalculateValue() method here
         public override decimal CalculateValue()
         {
             return Quantity * CurrentPrice;
         }
 
-        // Crypto mein buy karte waqt GasFee bhi lagti hai
+        // In Crypto, buying incurs an additional GasFee
         public override bool CanBuy(decimal amount, decimal walletBalance)
         {
             decimal totalCost = (amount * CurrentPrice) + GasFee
@@ -39,7 +40,7 @@ namespace TradeBot.Models
             return amount > 0 && walletBalance >= totalCost;
         }
 
-        // Market update mein crypto ki info aati hai
+        // Market update includes specific cryptocurrency information
         public override string GetMarketUpdate()
         {
             Random rand = new Random();
@@ -55,7 +56,7 @@ namespace TradeBot.Models
                 string.Format(",GasFee={0:F4},Blockchain={1},IsDeFi={2}", GasFee, Blockchain, IsDefi);
         }
 
-        // Total cost calculate karta hai fees ke saath
+        // Calculates the total cost including all fees
         public decimal GetEffectiveCost(decimal amount)
         {
             return (amount * CurrentPrice) + GasFee

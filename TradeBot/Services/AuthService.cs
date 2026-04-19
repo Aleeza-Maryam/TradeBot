@@ -4,38 +4,39 @@ using TradeBot.Models;
 
 namespace TradeBot.Services
 {
-    // Login aur Signup yahan handle hota hai
-    // Password BCrypt se hash hota hai — kabhi plain text nahi store hoga
+    // Login and Signup are handled here
+    // Passwords are hashed using BCrypt — they are never stored as plain text
     public class AuthService
     {
         private readonly IUserRepository _userRepo;
         private readonly IPortfolioRepository _portfolioRepo;
-        private readonly Data.TradeBotDbContext _context;  // Yeh add karo
+        private readonly Data.TradeBotDbContext _context;
 
         public AuthService(
             IUserRepository userRepo,
             IPortfolioRepository portfolioRepo,
-            Data.TradeBotDbContext context)  // Yeh add karo
+            Data.TradeBotDbContext context)
         {
             _userRepo = userRepo;
             _portfolioRepo = portfolioRepo;
-            _context = context;  // Yeh add karo
+            _context = context;
         }
-        // Naya account banana
+
+        // Creates a new account
         public Tuple<bool, string, User> Signup(string username, string password, string email)
         {
             if (string.IsNullOrWhiteSpace(username) || username.Length < 3)
-                return Tuple.Create(false, "Username 3 characters ka hona chahiye", (User)null);
+                return Tuple.Create(false, "Username must be at least 3 characters long", (User)null);
 
             if (string.IsNullOrWhiteSpace(password) || password.Length < 6)
-                return Tuple.Create(false, "Password 6 characters ka hona chahiye", (User)null);
+                return Tuple.Create(false, "Password must be at least 6 characters long", (User)null);
 
             if (_userRepo.UsernameExists(username))
-                return Tuple.Create(false, username + " pehle se liya hua hai", (User)null);
+                return Tuple.Create(false, "Username '" + username + "' is already taken", (User)null);
 
             string hashedPassword = BCrypt.Net.BCrypt.HashPassword(password, workFactor: 11);
 
-            // Step 1: User save karo
+            // Step 1: Save the User
             var user = new User
             {
                 Username = username,
@@ -46,9 +47,9 @@ namespace TradeBot.Services
             };
             _context.Users.Add(user);
             _context.SaveChanges();
-            // Ab user.Id DB se aa gaya
+            // user.Id is now populated by the database
 
-            // Step 2: Portfolio save karo
+            // Step 2: Save the Portfolio
             var portfolio = new Portfolio
             {
                 UserId = user.Id,
@@ -57,9 +58,9 @@ namespace TradeBot.Services
             };
             _context.Portfolios.Add(portfolio);
             _context.SaveChanges();
-            // Ab portfolio.Id DB se aa gaya
+            // portfolio.Id is now populated by the database
 
-            // Step 3: Wallet save karo
+            // Step 3: Save the Wallet
             var wallet = new Wallet(10000m)
             {
                 PortfolioId = portfolio.Id
@@ -68,22 +69,23 @@ namespace TradeBot.Services
             _context.SaveChanges();
 
             return Tuple.Create(true,
-                "Account ban gaya! Aapke wallet mein $10,000 hain.", user);
+                "Account created successfully! Your wallet has been credited with $10,000.", user);
         }
-        // Login karna
+
+        // Handles user login
         public Tuple<bool, string, User> Login(string username, string password)
         {
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
-                return Tuple.Create(false, "Username aur password zaroori hain", (User)null);
+                return Tuple.Create(false, "Username and password are required", (User)null);
 
             var user = _userRepo.GetByUsername(username);
             if (user == null)
-                return Tuple.Create(false, "Username ya password galat hai", (User)null);
+                return Tuple.Create(false, "Invalid username or password", (User)null);
 
-            // BCrypt se verify karo
+            // Verify using BCrypt
             bool isValid = BCrypt.Net.BCrypt.Verify(password, user.PasswordHash);
             if (!isValid)
-                return Tuple.Create(false, "Username ya password galat hai", (User)null);
+                return Tuple.Create(false, "Invalid username or password", (User)null);
 
             return Tuple.Create(true, "Welcome back, " + username + "!", user);
         }

@@ -91,27 +91,40 @@ namespace TradeBot.Repositories
         {
         }
 
-        // User ID se portfolio dhundho
-        // Include se related data bhi saath load hoga
         public Portfolio GetByUserId(int userId)
         {
-            return _context.Portfolios
-                .Include(p => p.Wallet)
+            var portfolio = _context.Portfolios
                 .Include(p => p.CryptoAssets)
                 .Include(p => p.StockAssets)
                 .Include(p => p.Transactions)
                 .FirstOrDefault(p => p.UserId == userId);
+
+            if (portfolio != null)
+            {
+                // Wallet alag se load karo
+                portfolio.Wallet = _context.Wallets
+                    .FirstOrDefault(w => w.PortfolioId == portfolio.Id);
+            }
+
+            return portfolio;
         }
 
-        // Portfolio ID se assets ke saath load karo
         public Portfolio GetWithAssets(int portfolioId)
         {
-            return _context.Portfolios
-                .Include(p => p.Wallet)
+            var portfolio = _context.Portfolios
                 .Include(p => p.CryptoAssets)
                 .Include(p => p.StockAssets)
                 .Include(p => p.Transactions)
                 .FirstOrDefault(p => p.Id == portfolioId);
+
+            if (portfolio != null)
+            {
+                // Wallet alag se load karo
+                portfolio.Wallet = _context.Wallets
+                    .FirstOrDefault(w => w.PortfolioId == portfolio.Id);
+            }
+
+            return portfolio;
         }
     }
 

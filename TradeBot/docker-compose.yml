@@ -1,0 +1,45 @@
+version: "3.9"
+
+services:
+
+  # SQL Server Database
+  db:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    container_name: tradebot_db
+    environment:
+      SA_PASSWORD: "TradeBot@123"
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+    ports:
+      - "1433:1433"
+    volumes:
+      - tradebot_db_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools/bin/sqlcmd", "-S", "localhost",
+             "-U", "sa", "-P", "TradeBot@123", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # TradeBot Console App
+  tradebot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tradebot_app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_CONNECTION_STRING: "Data Source=db,1433;Initial Catalog=TradeBotDB;
+                             User ID=sa;Password=TradeBot@123;"
+    volumes:
+      - tradebot_reports:/app/reports
+    stdin_open: true
+    tty: true
+
+volumes:
+  tradebot_db_data:
+    driver: local
+  tradebot_reports:
+    driver: local

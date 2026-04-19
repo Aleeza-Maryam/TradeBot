@@ -3,7 +3,7 @@ using TradeBot.Models;
 
 namespace TradeBot.Interfaces
 {
-    // ITradable: Har tradable asset yeh implement karega
+    // ITradable: To be implemented by every tradable asset
     public interface ITradable
     {
         bool CanBuy(decimal amount, decimal walletBalance);
@@ -12,13 +12,13 @@ namespace TradeBot.Interfaces
         void Sell(decimal amount);
     }
 
-    // IReportable: Jo bhi report mein aayega
+    // IReportable: For items that will be included in reports
     public interface IReportable
     {
         string GenerateReport();
     }
 
-    // IRepository: Generic CRUD — .NET Framework mein async nahi
+    // IRepository: Generic CRUD — Sync methods for .NET Framework compatibility
     public interface IRepository<T> where T : class
     {
         T GetById(int id);
@@ -29,21 +29,21 @@ namespace TradeBot.Interfaces
         void SaveChanges();
     }
 
-    // IUserRepository
+    // IUserRepository: Handles user-specific data operations
     public interface IUserRepository : IRepository<User>
     {
         User GetByUsername(string username);
         bool UsernameExists(string username);
     }
 
-    // IPortfolioRepository
+    // IPortfolioRepository: Handles portfolio-specific data operations
     public interface IPortfolioRepository : IRepository<Portfolio>
     {
         Portfolio GetByUserId(int userId);
         Portfolio GetWithAssets(int portfolioId);
     }
 
-    // ITransactionRepository
+    // ITransactionRepository: Handles transaction history and filtering
     public interface ITransactionRepository : IRepository<Transaction>
     {
         IEnumerable<Transaction> GetByPortfolioId(int portfolioId);

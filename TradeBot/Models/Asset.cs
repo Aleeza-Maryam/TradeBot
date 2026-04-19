@@ -3,8 +3,8 @@ using TradeBot.Interfaces;
 
 namespace TradeBot.Models
 {
-    // ABSTRACTION: Yeh abstract class hai
-    // Iska directly object nahi banta
+    // ABSTRACTION: This is an abstract class
+    // It cannot be instantiated directly
     public abstract class Asset : ITradable, IReportable
     {
         // ENCAPSULATION: Private fields
@@ -25,7 +25,7 @@ namespace TradeBot.Models
             LastUpdated = DateTime.UtcNow;
         }
 
-        // Property ke through access
+        // Access via Properties
         public string Symbol
         {
             get { return _symbol; }
@@ -40,16 +40,16 @@ namespace TradeBot.Models
         public decimal CurrentPrice
         {
             get { return _currentPrice; }
-            set { _currentPrice = value >= 0 ? value : throw new ArgumentOutOfRangeException("Price negative nahi ho sakti"); }
+            set { _currentPrice = value >= 0 ? value : throw new ArgumentOutOfRangeException("Price cannot be negative"); }
         }
 
         public decimal Quantity
         {
             get { return _quantity; }
-            set { _quantity = value >= 0 ? value : throw new ArgumentOutOfRangeException("Quantity negative nahi ho sakti"); }
+            set { _quantity = value >= 0 ? value : throw new ArgumentOutOfRangeException("Quantity cannot be negative"); }
         }
 
-        // ABSTRACTION: Derived classes mein implementation zaroori hai
+        // ABSTRACTION: Implementation is required in derived classes
         public abstract decimal CalculateValue();
         public abstract string GetMarketUpdate();
         public abstract string AssetType { get; }

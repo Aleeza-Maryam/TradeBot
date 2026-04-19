@@ -12,10 +12,10 @@ namespace TradeBot
     {
         static void Main(string[] args)
         {
-            // ── DB aur Services setup ─────────────────────────────
+            // ── DB and Services Setup ─────────────────────────────
             TradeBotDbContext context = new TradeBotDbContext();
 
-            // Repository Pattern: Services directly DB se baat nahi karte
+            // Repository Pattern: Services do not interact with the DB directly
             UserRepository userRepo = new UserRepository(context);
             PortfolioRepository portfolioRepo = new PortfolioRepository(context);
             TransactionRepository transactionRepo = new TransactionRepository(context);
@@ -25,13 +25,13 @@ namespace TradeBot
             MarketSimulator simulator = new MarketSimulator();
             ReportingService reporter = new ReportingService();
 
-            // Banner print karo
+            // Print Banner
             ConsoleUI.PrintBanner();
-            ConsoleUI.PrintInfo("Database se connect ho raha hai...");
+            ConsoleUI.PrintInfo("Connecting to database...");
 
-            // DB migrate karo — pehli baar tables banenge
+            // Migrate DB — Tables will be created on the first run
             context.Database.CreateIfNotExists();
-            ConsoleUI.PrintSuccess("Database ready hai!");
+            ConsoleUI.PrintSuccess("Database is ready!");
 
             // ── AUTH LOOP ─────────────────────────────────────────
             User currentUser = null;
@@ -43,7 +43,7 @@ namespace TradeBot
 
                 if (authChoice == "Q")
                 {
-                    Console.WriteLine("  Khuda Hafiz!");
+                    Console.WriteLine("  Goodbye!");
                     return;
                 }
                 else if (authChoice == "L")
@@ -89,13 +89,11 @@ namespace TradeBot
 
             if (portfolio == null)
             {
-                ConsoleUI.PrintError("Portfolio nahi mila. App band ho rahi hai.");
+                ConsoleUI.PrintError("Portfolio not found. Application is closing.");
                 return;
             }
 
-            
-
-            // ── Default Assets — Pehli baar ke liye ─────────────
+            // ── Default Assets — Setup for new portfolios ─────────────
             if (portfolio.GetAllAssets().Count == 0)
             {
                 tradingEngine.AddAsset(portfolio, new CryptoAsset
@@ -148,15 +146,15 @@ namespace TradeBot
                     Quantity = 0
                 });
 
-                // Fresh portfolio load karo DB se
+                // Reload fresh portfolio from DB
                 portfolio = portfolioRepo.GetByUserId(currentUser.Id);
-                
-                ConsoleUI.PrintInfo("Default assets load ho gaye: BTC, ETH, AAPL, MSFT");
+
+                ConsoleUI.PrintInfo("Default assets loaded: BTC, ETH, AAPL, MSFT");
             }
 
-            // Market simulation start karo
+            // Start Market Simulation
             simulator.Start(portfolio);
-            ConsoleUI.PrintInfo("Market simulation shuru ho gayi! Har 5 second mein prices update hongi.");
+            ConsoleUI.PrintInfo("Market simulation started! Prices update every 5 seconds.");
 
             // ── MAIN APP LOOP ─────────────────────────────────────
             bool running = true;
@@ -165,10 +163,9 @@ namespace TradeBot
             {
                 string choice = ConsoleUI.ShowMainMenu(currentUser.Username);
 
-                // Har action se pehle fresh data lo DB se
+                // Fetch fresh data from DB before every action
                 Portfolio freshPortfolio =
                     portfolioRepo.GetWithAssets(portfolio.Id) ?? portfolio;
-                
 
                 switch (choice)
                 {
@@ -183,9 +180,9 @@ namespace TradeBot
                         break;
 
                     case "B":
-                        ConsoleUI.PrintSection("ASSET KHARIDO");
-                        string buySymbol = ConsoleUI.Prompt("Symbol (maslan BTC)").ToUpper();
-                        decimal buyQty = ConsoleUI.PromptDecimal("Kitni quantity");
+                        ConsoleUI.PrintSection("BUY ASSET");
+                        string buySymbol = ConsoleUI.Prompt("Symbol (e.g., BTC)").ToUpper();
+                        decimal buyQty = ConsoleUI.PromptDecimal("Enter quantity");
 
                         Tuple<bool, string, Transaction> buyResult =
                             tradingEngine.Buy(freshPortfolio, buySymbol, buyQty);
@@ -200,9 +197,9 @@ namespace TradeBot
                         break;
 
                     case "S":
-                        ConsoleUI.PrintSection("ASSET BECHO");
-                        string sellSymbol = ConsoleUI.Prompt("Symbol (maslan BTC)").ToUpper();
-                        decimal sellQty = ConsoleUI.PromptDecimal("Kitni quantity");
+                        ConsoleUI.PrintSection("SELL ASSET");
+                        string sellSymbol = ConsoleUI.Prompt("Symbol (e.g., BTC)").ToUpper();
+                        decimal sellQty = ConsoleUI.PromptDecimal("Enter quantity");
 
                         Tuple<bool, string, Transaction> sellResult =
                             tradingEngine.Sell(freshPortfolio, sellSymbol, sellQty);
@@ -217,7 +214,7 @@ namespace TradeBot
                         break;
 
                     case "A":
-                        ConsoleUI.PrintSection("NAYA ASSET ADD KARO");
+                        ConsoleUI.PrintSection("ADD NEW ASSET");
                         Asset newAsset = ConsoleUI.BuildAssetInteractively();
                         if (newAsset != null)
                         {
@@ -237,10 +234,10 @@ namespace TradeBot
                         break;
 
                     case "R":
-                        ConsoleUI.PrintSection("REPORT BANAO");
-                        Console.WriteLine("  [1] Transaction history (CSV)");
-                        Console.WriteLine("  [2] Portfolio snapshot (CSV)");
-                        Console.WriteLine("  [3] Full report (JSON)");
+                        ConsoleUI.PrintSection("GENERATE REPORT");
+                        Console.WriteLine("  [1] Transaction History (CSV)");
+                        Console.WriteLine("  [2] Portfolio Snapshot (CSV)");
+                        Console.WriteLine("  [3] Full Report (JSON)");
                         Console.Write("  Choice: ");
                         string rChoice = Console.ReadLine();
 
@@ -254,35 +251,35 @@ namespace TradeBot
                             reportPath = reporter.ExportPortfolioJson(freshPortfolio);
 
                         if (reportPath != null)
-                            ConsoleUI.PrintSuccess("Report save ho gayi: " + reportPath);
+                            ConsoleUI.PrintSuccess("Report saved at: " + reportPath);
                         else
-                            ConsoleUI.PrintError("Galat choice.");
+                            ConsoleUI.PrintError("Invalid choice.");
                         break;
 
                     case "D":
-                        ConsoleUI.PrintSection("PAISA DAALO");
-                        decimal depositAmt = ConsoleUI.PromptDecimal("Kitna daalna hai (USD)");
+                        ConsoleUI.PrintSection("DEPOSIT FUNDS");
+                        decimal depositAmt = ConsoleUI.PromptDecimal("Amount to deposit (USD)");
                         freshPortfolio.Wallet.Deposit(depositAmt);
                         portfolioRepo.Update(freshPortfolio);
                         portfolioRepo.SaveChanges();
                         ConsoleUI.PrintSuccess(string.Format(
-                            "${0:F2} add ho gaye. Naya balance: ${1:F2}",
+                            "${0:F2} added. New balance: ${1:F2}",
                             depositAmt, freshPortfolio.Wallet.Balance));
                         break;
 
                     case "X":
                         simulator.Stop();
-                        ConsoleUI.PrintInfo("Logout ho gaye. Khuda Hafiz, " + currentUser.Username + "!");
+                        ConsoleUI.PrintInfo("Logged out successfully. Goodbye, " + currentUser.Username + "!");
                         running = false;
                         break;
 
                     default:
-                        ConsoleUI.PrintError("Galat option. Dobara try karo.");
+                        ConsoleUI.PrintError("Invalid option. Please try again.");
                         break;
                 }
             }
 
-            // Context dispose karo
+            // Dispose DB context
             context.Dispose();
         }
     }

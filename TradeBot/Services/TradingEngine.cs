@@ -5,8 +5,8 @@ using TradeBot.Models;
 
 namespace TradeBot.Services
 {
-    // Buy aur Sell yahan execute hote hain
-    // Balance check, fees calculate, DB update — sab yahan
+    // Buy and Sell executions are handled here
+    // Balance checks, fee calculations, and database updates — all happen here
     public class TradingEngine
     {
         private readonly IPortfolioRepository _portfolioRepo;
@@ -20,40 +20,41 @@ namespace TradeBot.Services
             _transactionRepo = transactionRepo;
         }
 
-        // Asset khareedna
+        // Purchasing an Asset
         public Tuple<bool, string, Transaction> Buy(
-            Portfolio portfolio, string symbol, decimal quantity)
+           Portfolio portfolio, string symbol, decimal quantity)
         {
-            // Asset dhundho
+            // Wallet null check
+            if (portfolio.Wallet == null)
+                return Tuple.Create(false,
+                    "Wallet not loaded. Please log in again.",
+                    (Transaction)null);
+
             Asset asset = FindAsset(portfolio, symbol);
             if (asset == null)
                 return Tuple.Create(false,
-                    symbol + " portfolio mein nahi mila. Pehle Add karo.",
+                    symbol + " was not found in the portfolio.",
                     (Transaction)null);
 
-            if (quantity <= 0)
-                return Tuple.Create(false, "Quantity positive honi chahiye",
-                    (Transaction)null);
 
-            // Fee calculate karo
             decimal fee = GetFee(asset, quantity);
             decimal totalCost = (quantity * asset.CurrentPrice) + fee;
 
-            // ENCAPSULATION: Wallet khud check karta hai balance
+            // ENCAPSULATION: The Wallet handles its own balance check
             if (!portfolio.Wallet.HasSufficientFunds(totalCost))
                 return Tuple.Create(false,
-                    string.Format("Paisa kam hai. Chahiye: ${0:F2}, Hai: ${1:F2}",
+                    string.Format("Insufficient funds. Required: ${0:F2}, Available: ${1:F2}",
                         totalCost, portfolio.Wallet.Balance),
                     (Transaction)null);
 
-            // Trade execute karo
-            // ENCAPSULATION: Wallet.Withdraw() se balance ghata
+            // Execute Trade
+            // ENCAPSULATION: Balance is reduced via Wallet.Withdraw()
             portfolio.Wallet.Withdraw(totalCost);
 
-            // POLYMORPHISM: asset.Buy() — Crypto ya Stock apna kaam khud karta hai
+            // POLYMORPHISM: asset.Buy() — Crypto or Stock handles its internal logic
             asset.Buy(quantity);
 
-            // Transaction record banao
+            // Create Transaction record
             var tx = new Transaction
             {
                 PortfolioId = portfolio.Id,
@@ -75,31 +76,31 @@ namespace TradeBot.Services
             _portfolioRepo.SaveChanges();
 
             string msg = string.Format(
-                "Khareed liya! {0} {1} @ ${2:F4} | Total: ${3:F2} | Wallet: ${4:F2}",
+                "Purchase successful! {0} {1} @ ${2:F4} | Total: ${3:F2} | Wallet: ${4:F2}",
                 quantity, symbol, asset.CurrentPrice,
                 totalCost, portfolio.Wallet.Balance);
 
             return Tuple.Create(true, msg, tx);
         }
 
-        // Asset bechna
+        // Selling an Asset
         public Tuple<bool, string, Transaction> Sell(
             Portfolio portfolio, string symbol, decimal quantity)
         {
             Asset asset = FindAsset(portfolio, symbol);
             if (asset == null)
                 return Tuple.Create(false,
-                    "Aapke paas " + symbol + " nahi hai",
+                    "You do not own " + symbol,
                     (Transaction)null);
 
             if (quantity <= 0)
-                return Tuple.Create(false, "Quantity positive honi chahiye",
+                return Tuple.Create(false, "Quantity must be positive",
                     (Transaction)null);
 
-            // POLYMORPHISM: CanSell() check karo
+            // POLYMORPHISM: Check CanSell() logic
             if (!asset.CanSell(quantity))
                 return Tuple.Create(false,
-                    string.Format("Itni quantity nahi. Hai: {0}, Manga: {1}",
+                    string.Format("Insufficient quantity. Owned: {0}, Requested: {1}",
                         asset.Quantity, quantity),
                     (Transaction)null);
 
@@ -107,10 +108,10 @@ namespace TradeBot.Services
             decimal grossProceeds = quantity * asset.CurrentPrice;
             decimal netProceeds = grossProceeds - fee;
 
-            // POLYMORPHISM: Sell execute
+            // POLYMORPHISM: Execute Sell logic
             asset.Sell(quantity);
 
-            // ENCAPSULATION: Wallet.Deposit() se paisa wapas
+            // ENCAPSULATION: Funds returned via Wallet.Deposit()
             portfolio.Wallet.Deposit(netProceeds);
 
             var tx = new Transaction
@@ -134,14 +135,14 @@ namespace TradeBot.Services
             _portfolioRepo.SaveChanges();
 
             string msg = string.Format(
-                "Bech diya! {0} {1} @ ${2:F4} | Net: ${3:F2} | Wallet: ${4:F2}",
+                "Sale successful! {0} {1} @ ${2:F4} | Net: ${3:F2} | Wallet: ${4:F2}",
                 quantity, symbol, asset.CurrentPrice,
                 netProceeds, portfolio.Wallet.Balance);
 
             return Tuple.Create(true, msg, tx);
         }
 
-        // Naya asset portfolio mein add karo
+        // Add a new asset to the portfolio
         public Tuple<bool, string> AddAsset(Portfolio portfolio, Asset asset)
         {
             bool exists = portfolio.GetAllAssets()
@@ -149,7 +150,7 @@ namespace TradeBot.Services
 
             if (exists)
                 return Tuple.Create(false,
-                    asset.Symbol + " pehle se portfolio mein hai");
+                    asset.Symbol + " is already in the portfolio");
 
             asset.PortfolioId = portfolio.Id;
 
@@ -162,10 +163,10 @@ namespace TradeBot.Services
             _portfolioRepo.SaveChanges();
 
             return Tuple.Create(true,
-                asset.AssetType + " '" + asset.Symbol + "' add ho gaya!");
+                asset.AssetType + " '" + asset.Symbol + "' added successfully!");
         }
 
-        // Symbol se asset dhundho
+        // Find an asset by its symbol
         private Asset FindAsset(Portfolio portfolio, string symbol)
         {
             string upper = symbol.ToUpper();
@@ -176,7 +177,7 @@ namespace TradeBot.Services
             return null;
         }
 
-        // Fee calculate karo asset type ke hisaab se
+        // Calculate fee based on the specific asset type
         private decimal GetFee(Asset asset, decimal quantity)
         {
             if (asset is CryptoAsset)

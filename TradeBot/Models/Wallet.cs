@@ -33,7 +33,7 @@ namespace TradeBot.Models
         {
             if (initialBalance < 0)
                 throw new ArgumentOutOfRangeException(
-                    "initialBalance", "Balance negative nahi ho sakta");
+                    "initialBalance", "Balance cannot be negative");
             _balance = initialBalance;
         }
 
@@ -41,7 +41,7 @@ namespace TradeBot.Models
         {
             if (amount <= 0)
                 throw new ArgumentOutOfRangeException(
-                    "amount", "Deposit positive hona chahiye");
+                    "amount", "Deposit amount must be positive");
             _balance += amount;
             UpdatedAt = DateTime.UtcNow;
         }
@@ -50,10 +50,10 @@ namespace TradeBot.Models
         {
             if (amount <= 0)
                 throw new ArgumentOutOfRangeException(
-                    "amount", "Withdrawal positive hona chahiye");
+                    "amount", "Withdrawal amount must be positive");
             if (amount > _balance)
                 throw new InvalidOperationException(
-                    string.Format("Paisa kam hai. Balance: ${0:F2}, Chahiye: ${1:F2}",
+                    string.Format("Insufficient funds. Available balance: ${0:F2}, Requested: ${1:F2}",
                         _balance, amount));
             _balance -= amount;
             UpdatedAt = DateTime.UtcNow;

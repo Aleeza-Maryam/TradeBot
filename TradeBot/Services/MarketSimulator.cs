@@ -5,23 +5,23 @@ using TradeBot.Models;
 
 namespace TradeBot.Services
 {
-    // Prices ko random upar neeche karta hai
-    // Background thread mein chalta hai
+    // Randomly fluctuates prices to simulate market movement
+    // Runs on a background thread
     public class MarketSimulator
     {
         private readonly Random _rng = new Random();
         private bool _isRunning;
         private Thread _backgroundThread;
 
-        // Crypto zyada volatile hoti hai stocks se
+        // Crypto is generally more volatile than stocks
         private const double CryptoVolatility = 0.08;
         private const double StockVolatility = 0.03;
-        private const int TickIntervalMs = 5000; // Har 5 second mein update
+        private const int TickIntervalMs = 5000; // Updates every 5 seconds
 
-        // Jab price update ho toh yeh event fire hoga
+        // Event triggered whenever prices are updated
         public event Action<List<Asset>> OnPriceUpdate;
 
-        // Market simulation start karo
+        // Starts the market simulation
         public void Start(Portfolio portfolio)
         {
             if (_isRunning) return;
@@ -33,7 +33,7 @@ namespace TradeBot.Services
                 {
                     SimulateOneTick(portfolio);
 
-                    // Event fire karo — UI update ho sake
+                    // Fire the event to allow UI updates
                     if (OnPriceUpdate != null)
                         OnPriceUpdate(portfolio.GetAllAssets());
 
@@ -41,12 +41,12 @@ namespace TradeBot.Services
                 }
             });
 
-            // Background thread — app band ho toh yeh bhi band ho
+            // Set as background thread so it terminates when the application closes
             _backgroundThread.IsBackground = true;
             _backgroundThread.Start();
         }
 
-        // Market simulation band karo
+        // Stops the market simulation
         public void Stop()
         {
             _isRunning = false;
@@ -57,8 +57,8 @@ namespace TradeBot.Services
             get { return _isRunning; }
         }
 
-        // Ek tick mein saari assets ki prices change karo
-        // POLYMORPHISM: List<Asset> loop — har asset apna price update karta hai
+        // Changes the prices of all assets in a single tick
+        // POLYMORPHISM: Loops through List<Asset> — each asset updates its own price
         public void SimulateOneTick(Portfolio portfolio)
         {
             foreach (Asset asset in portfolio.GetAllAssets())
@@ -69,20 +69,20 @@ namespace TradeBot.Services
 
                 double changeFactor = 1 + ((_rng.NextDouble() * 2 - 1) * volatility);
 
-                // Max 15% upar ya neeche ja sakta hai ek tick mein
+                // Caps price movement to a maximum of 15% up or down per tick
                 if (changeFactor < 0.85) changeFactor = 0.85;
                 if (changeFactor > 1.15) changeFactor = 1.15;
 
                 decimal newPrice = asset.CurrentPrice * (decimal)changeFactor;
 
-                // Price kabhi zero nahi hogi
+                // Ensure price never drops to zero
                 asset.CurrentPrice = newPrice < 0.0001m ? 0.0001m : newPrice;
                 asset.LastUpdated = DateTime.UtcNow;
             }
         }
 
-        // Market ka snapshot — display ke liye
-        // POLYMORPHISM: GetMarketUpdate() har asset type mein alag hai
+        // Generates a snapshot of the market for display purposes
+        // POLYMORPHISM: GetMarketUpdate() is implemented differently for each asset type
         public string GetMarketSnapshot(Portfolio portfolio)
         {
             var lines = new System.Text.StringBuilder();

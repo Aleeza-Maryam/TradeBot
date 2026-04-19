@@ -8,8 +8,8 @@ using TradeBot.Models;
 
 namespace TradeBot.Services
 {
-    // CSV aur JSON reports generate karta hai
-    // System.IO se files likhta hai
+    // Generates CSV and JSON reports
+    // Handles file writing using System.IO
     public class ReportingService
     {
         private readonly string _reportsDirectory;
@@ -19,12 +19,12 @@ namespace TradeBot.Services
             _reportsDirectory = reportsDirectory
                 ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "reports");
 
-            // Folder nahi hai toh banao
+            // Create the directory if it does not exist
             if (!Directory.Exists(_reportsDirectory))
                 Directory.CreateDirectory(_reportsDirectory);
         }
 
-        // Transaction history CSV mein export karo
+        // Exports transaction history to a CSV file
         public string ExportTransactionsCsv(Portfolio portfolio)
         {
             string filename = string.Format("trades_portfolio{0}_{1:yyyyMMdd_HHmmss}.csv",
@@ -59,12 +59,12 @@ namespace TradeBot.Services
                     tx.Notes));
             }
 
-            // System.IO se file likho
+            // Write file using System.IO
             File.WriteAllText(filepath, sb.ToString(), Encoding.UTF8);
             return filepath;
         }
 
-        // Portfolio snapshot CSV mein export karo
+        // Exports a portfolio snapshot to a CSV file
         public string ExportPortfolioSnapshotCsv(Portfolio portfolio)
         {
             string filename = string.Format("portfolio_{0}_{1:yyyyMMdd_HHmmss}.csv",
@@ -77,7 +77,7 @@ namespace TradeBot.Services
                 "AssetType,Symbol,Name,Quantity," +
                 "CurrentPrice,TotalValue,LastUpdated");
 
-            // POLYMORPHISM: GenerateReport() har asset type mein alag hai
+            // POLYMORPHISM: GenerateReport() is implemented differently for each asset type
             foreach (Asset asset in portfolio.GetAllAssets())
                 sb.AppendLine(asset.GenerateReport());
 
@@ -85,16 +85,16 @@ namespace TradeBot.Services
             return filepath;
         }
 
-        // Full report JSON mein export karo
+        // Exports a full report to a JSON file
         public string ExportPortfolioJson(Portfolio portfolio)
         {
             string filename = string.Format("report_{0}_{1:yyyyMMdd_HHmmss}.json",
-             portfolio.Id,
-             DateTime.Now);
+              portfolio.Id,
+              DateTime.Now);
 
             string filepath = Path.Combine(_reportsDirectory, filename);
 
-            // Report ka data
+            // Report data structure
             var reportData = new
             {
                 GeneratedAt = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"),
@@ -128,7 +128,7 @@ namespace TradeBot.Services
                     }).ToList()
             };
 
-            // JavaScriptSerializer .NET Framework mein built-in hai
+            // JavaScriptSerializer is built-in to the .NET Framework
             var serializer = new JavaScriptSerializer();
             string json = serializer.Serialize(reportData);
 
@@ -136,7 +136,7 @@ namespace TradeBot.Services
             return filepath;
         }
 
-        // Pehle se bani report files ki list
+        // Lists previously generated report files
         public IEnumerable<string> ListReports()
         {
             return Directory.GetFiles(_reportsDirectory, "*.*")
