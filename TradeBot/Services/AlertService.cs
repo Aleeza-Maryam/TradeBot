@@ -5,14 +5,13 @@ using TradeBot.Models;
 
 namespace TradeBot.Services
 {
-    // Stop Loss aur Take Profit alerts manage karta hai
-    // Market simulation ke saath milke kaam karta hai
+    // Manages Stop Loss and Take Profit alerts
+    // Works in conjunction with the Market simulation to automate risk management
     public class AlertService
     {
         private readonly TradingEngine _tradingEngine;
 
-        // Saare active alerts yahan store honge
-        // DB mein nahi — memory mein (session ke liye)
+        // Stores all active alerts in memory for the current session
         private List<PriceAlert> _alerts = new List<PriceAlert>();
         private int _nextId = 1;
 
@@ -21,7 +20,7 @@ namespace TradeBot.Services
             _tradingEngine = tradingEngine;
         }
 
-        // Naya alert add karo
+        // Adds a new price alert to the service
         public Tuple<bool, string> AddAlert(
             Portfolio portfolio,
             string symbol,
@@ -29,47 +28,48 @@ namespace TradeBot.Services
             decimal targetPrice,
             decimal quantityToSell)
         {
-            // Asset check karo — portfolio mein hai?
+            // Validation: Ensure the asset exists in the user's portfolio
             Asset asset = portfolio.GetAllAssets()
                 .FirstOrDefault(a => a.Symbol == symbol.ToUpper());
 
             if (asset == null)
                 return Tuple.Create(false,
-                    symbol + " aapke portfolio mein nahi hai");
+                    symbol + " is not in your portfolio.");
 
-            // Quantity check karo
+            // Validation: Ensure quantity is a positive value
             if (quantityToSell <= 0)
                 return Tuple.Create(false,
-                    "Quantity positive honi chahiye");
+                    "Quantity must be a positive value.");
 
+            // Validation: Ensure the user owns enough units to set the alert
             if (quantityToSell > asset.Quantity)
                 return Tuple.Create(false,
                     string.Format(
-                        "Itni quantity nahi hai. Aapke paas: {0}",
+                        "Insufficient quantity. You currently own: {0}",
                         asset.Quantity));
 
-            // Price check karo
+            // Validation: Ensure target price is valid
             if (targetPrice <= 0)
                 return Tuple.Create(false,
-                    "Target price positive honi chahiye");
+                    "Target price must be a positive value.");
 
-            // Stop Loss — target price current se kam hona chahiye
+            // Validation: Stop Loss must be set below current market price
             if (type == AlertType.StopLoss && targetPrice >= asset.CurrentPrice)
                 return Tuple.Create(false,
                     string.Format(
-                        "Stop Loss price current price se kam honi chahiye. " +
+                        "Stop Loss price must be lower than current price. " +
                         "Current: ${0:F2}",
                         asset.CurrentPrice));
 
-            // Take Profit — target price current se zyada hona chahiye
+            // Validation: Take Profit must be set above current market price
             if (type == AlertType.TakeProfit && targetPrice <= asset.CurrentPrice)
                 return Tuple.Create(false,
                     string.Format(
-                        "Take Profit price current price se zyada honi chahiye. " +
+                        "Take Profit price must be higher than current price. " +
                         "Current: ${0:F2}",
                         asset.CurrentPrice));
 
-            // Alert banao
+            // Create and initialize the alert
             var alert = new PriceAlert
             {
                 Id = _nextId++,
@@ -84,30 +84,28 @@ namespace TradeBot.Services
 
             _alerts.Add(alert);
 
-            string typeStr = type == AlertType.StopLoss
-                ? "Stop Loss"
-                : "Take Profit";
+            string typeStr = type == AlertType.StopLoss ? "Stop Loss" : "Take Profit";
 
             return Tuple.Create(true,
                 string.Format(
-                    "{0} alert set ho gaya! {1} @ ${2:F2}",
+                    "{0} alert set successfully! {1} @ ${2:F2}",
                     typeStr, symbol.ToUpper(), targetPrice));
         }
 
-        // Alert delete karo
+        // Deactivates an alert by its ID
         public Tuple<bool, string> RemoveAlert(int alertId)
         {
             PriceAlert alert = _alerts
                 .FirstOrDefault(a => a.Id == alertId && a.IsActive);
 
             if (alert == null)
-                return Tuple.Create(false, "Alert nahi mila");
+                return Tuple.Create(false, "Alert not found or already inactive.");
 
             alert.IsActive = false;
-            return Tuple.Create(true, "Alert remove ho gaya");
+            return Tuple.Create(true, "Alert removed successfully.");
         }
 
-        // Saare active alerts dekho
+        // Retrieves all active alerts for a specific portfolio
         public List<PriceAlert> GetActiveAlerts(int portfolioId)
         {
             return _alerts
@@ -115,21 +113,19 @@ namespace TradeBot.Services
                 .ToList();
         }
 
-        // Yeh method MarketSimulator har tick pe call karega
-        // Prices check karega aur condition match hone pe sell karega
+        // Method called by MarketSimulator on every tick
+        // Evaluates market conditions and executes trades if targets are met
         public List<string> CheckAndExecuteAlerts(Portfolio portfolio)
         {
-            // Jo messages generate honge — console pe dikhane ke liye
             var messages = new List<string>();
 
-            // Sirf active alerts check karo
+            // Process only currently active alerts for this portfolio
             var activeAlerts = _alerts
                 .Where(a => a.PortfolioId == portfolio.Id && a.IsActive)
                 .ToList();
 
             foreach (PriceAlert alert in activeAlerts)
             {
-                // Asset dhundho
                 Asset asset = portfolio.GetAllAssets()
                     .FirstOrDefault(a => a.Symbol == alert.AssetSymbol);
 
@@ -137,54 +133,49 @@ namespace TradeBot.Services
 
                 bool conditionMet = false;
 
-                // Stop Loss: price target se neeche gayi?
+                // Stop Loss Logic: Trigger if price drops to or below target
                 if (alert.Type == AlertType.StopLoss &&
                     asset.CurrentPrice <= alert.TargetPrice)
                 {
                     conditionMet = true;
                 }
 
-                // Take Profit: price target se upar gayi?
+                // Take Profit Logic: Trigger if price rises to or above target
                 if (alert.Type == AlertType.TakeProfit &&
                     asset.CurrentPrice >= alert.TargetPrice)
                 {
                     conditionMet = true;
                 }
 
-                // Condition match hui toh sell karo
+                // Execute trade if condition is met
                 if (conditionMet)
                 {
-                    // Kitni quantity sell karni hai
-                    decimal sellQty = Math.Min(
-                        alert.QuantityToSell,
-                        asset.Quantity);
+                    // Ensure we don't try to sell more than currently owned (safety check)
+                    decimal sellQty = Math.Min(alert.QuantityToSell, asset.Quantity);
 
                     if (sellQty > 0)
                     {
-                        // TradingEngine se sell karo
+                        // Execute the sell order via TradingEngine
                         var result = _tradingEngine.Sell(
                             portfolio,
                             alert.AssetSymbol,
                             sellQty);
 
-                        string typeStr = alert.Type == AlertType.StopLoss
-                            ? "STOP LOSS"
-                            : "TAKE PROFIT";
+                        string typeStr = alert.Type == AlertType.StopLoss ? "STOP LOSS" : "TAKE PROFIT";
 
                         if (result.Item1)
                         {
                             messages.Add(string.Format(
-                                "!! {0} TRIGGERED !! {1} {2} units " +
-                                "@ ${3:F2} — {4}",
+                                "!! {0} TRIGGERED !! Sold {1} units of {2} @ ${3:F2} — {4}",
                                 typeStr,
-                                alert.AssetSymbol,
                                 sellQty,
+                                alert.AssetSymbol,
                                 asset.CurrentPrice,
                                 result.Item2));
                         }
                     }
 
-                    // Alert band karo — ek baar trigger ho gaya
+                    // Deactivate the alert after it has been triggered once
                     alert.IsActive = false;
                 }
             }

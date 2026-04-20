@@ -5,48 +5,75 @@ using TradeBot.Models;
 
 namespace TradeBot.Services
 {
-    // Randomly fluctuates prices to simulate market movement
-    // Runs on a background thread
+    // Simulates market price movements with random fluctuations
+    // Operates on a dedicated background thread
+    // Now integrates with AlertService to check conditions on every tick
     public class MarketSimulator
     {
         private readonly Random _rng = new Random();
         private bool _isRunning;
         private Thread _backgroundThread;
 
-        // Crypto is generally more volatile than stocks
-        private const double CryptoVolatility = 0.08;
-        private const double StockVolatility = 0.03;
-        private const int TickIntervalMs = 5000; // Updates every 5 seconds
+        // Reference to AlertService used for evaluating stop-loss/take-profit on each tick
+        private AlertService _alertService;
+        private Portfolio _portfolio;
 
-        // Event triggered whenever prices are updated
+        private const double CryptoVolatility = 0.08; // Higher fluctuation for crypto
+        private const double StockVolatility = 0.03;  // Lower fluctuation for stocks
+        private const int TickIntervalMs = 5000;      // 5-second tick interval
+
+        // Event fired whenever prices are updated
         public event Action<List<Asset>> OnPriceUpdate;
 
-        // Starts the market simulation
+        // Event fired when a price alert condition is met (for UI notifications)
+        public event Action<string> OnAlertTriggered;
+
+        // Injects the AlertService into the simulator
+        public void SetAlertService(AlertService alertService)
+        {
+            _alertService = alertService;
+        }
+
+        // Starts the market simulation process
         public void Start(Portfolio portfolio)
         {
             if (_isRunning) return;
             _isRunning = true;
+            _portfolio = portfolio;
 
             _backgroundThread = new Thread(() =>
             {
                 while (_isRunning)
                 {
-                    SimulateOneTick(portfolio);
+                    // Update current prices for all assets
+                    SimulateOneTick(_portfolio);
 
-                    // Fire the event to allow UI updates
+                    // Raise price update event for UI or other subscribers
                     if (OnPriceUpdate != null)
-                        OnPriceUpdate(portfolio.GetAllAssets());
+                        OnPriceUpdate(_portfolio.GetAllAssets());
+
+                    // Evaluate alerts if AlertService is configured
+                    if (_alertService != null)
+                    {
+                        List<string> alertMessages = _alertService.CheckAndExecuteAlerts(_portfolio);
+
+                        // Broadcast messages for each triggered alert
+                        foreach (string msg in alertMessages)
+                        {
+                            if (OnAlertTriggered != null)
+                                OnAlertTriggered(msg);
+                        }
+                    }
 
                     Thread.Sleep(TickIntervalMs);
                 }
             });
 
-            // Set as background thread so it terminates when the application closes
             _backgroundThread.IsBackground = true;
             _backgroundThread.Start();
         }
 
-        // Stops the market simulation
+        // Gracefully stops the market simulation
         public void Stop()
         {
             _isRunning = false;
@@ -57,37 +84,38 @@ namespace TradeBot.Services
             get { return _isRunning; }
         }
 
-        // Changes the prices of all assets in a single tick
-        // POLYMORPHISM: Loops through List<Asset> — each asset updates its own price
+        // Updates the price of all assets in a single simulation tick
+        // POLYMORPHISM: Iterates through List<Asset> applying specific logic based on type
         public void SimulateOneTick(Portfolio portfolio)
         {
             foreach (Asset asset in portfolio.GetAllAssets())
             {
+                // Assign volatility based on asset type (Crypto vs. Stock)
                 double volatility = asset is CryptoAsset
                     ? CryptoVolatility
                     : StockVolatility;
 
+                // Calculate random change factor
                 double changeFactor = 1 + ((_rng.NextDouble() * 2 - 1) * volatility);
 
-                // Caps price movement to a maximum of 15% up or down per tick
+                // Clamp changes to prevent extreme single-tick spikes or crashes
                 if (changeFactor < 0.85) changeFactor = 0.85;
                 if (changeFactor > 1.15) changeFactor = 1.15;
 
                 decimal newPrice = asset.CurrentPrice * (decimal)changeFactor;
 
-                // Ensure price never drops to zero
+                // Ensure price never hits zero or negative
                 asset.CurrentPrice = newPrice < 0.0001m ? 0.0001m : newPrice;
                 asset.LastUpdated = DateTime.UtcNow;
             }
         }
 
-        // Generates a snapshot of the market for display purposes
-        // POLYMORPHISM: GetMarketUpdate() is implemented differently for each asset type
+        // Generates a quick text-based snapshot of the live market
+        // POLYMORPHISM: Calls GetMarketUpdate() which varies by specific asset implementation
         public string GetMarketSnapshot(Portfolio portfolio)
         {
             var lines = new System.Text.StringBuilder();
-            lines.AppendLine("=== LIVE MARKET ===");
-
+            lines.AppendLine("=== LIVE MARKET SNAPSHOT ===");
             foreach (Asset asset in portfolio.GetAllAssets())
                 lines.AppendLine("  " + asset.GetMarketUpdate());
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace TradeBot.Models
 {
-    // User ka account
+    // Represents a system user account
     public class User
     {
         public int Id { get; set; }
@@ -22,11 +22,11 @@ namespace TradeBot.Models
             IsActive = true;
         }
 
-        // EF Core Relation
+        // Entity Framework Core Relationship
         public virtual Portfolio Portfolio { get; set; }
     }
 
-    // User ka portfolio - YAHI CHANGE HUA HAI
+    // Represents the user's investment portfolio
     public class Portfolio
     {
         [System.ComponentModel.DataAnnotations.Key]
@@ -37,7 +37,7 @@ namespace TradeBot.Models
         public string Name { get; set; }
         public DateTime CreatedAt { get; set; }
 
-        // Navigation properties
+        // Navigation properties for related entities
         public virtual Wallet Wallet { get; set; }
         public virtual List<Transaction> Transactions { get; set; }
         public virtual List<CryptoAsset> CryptoAssets { get; set; }
@@ -52,6 +52,7 @@ namespace TradeBot.Models
             StockAssets = new List<StockAsset>();
         }
 
+        // Combines all specific asset types into a single list
         public List<Asset> GetAllAssets()
         {
             var all = new List<Asset>();
@@ -60,24 +61,26 @@ namespace TradeBot.Models
             return all;
         }
 
+        // Calculates the total net worth (Assets + Cash Balance)
         public decimal GetTotalValue()
         {
             decimal assetValue = 0;
             foreach (Asset asset in GetAllAssets())
                 assetValue += asset.CalculateValue();
+
             return assetValue + (Wallet != null ? Wallet.Balance : 0);
         }
 
         public override string ToString()
         {
-            return string.Format("Portfolio '{0}' | Wallet: ${1:F2} | Total: ${2:F2}",
+            return string.Format("Portfolio '{0}' | Wallet: ${1:F2} | Total Value: ${2:F2}",
                 Name,
                 Wallet != null ? Wallet.Balance : 0,
                 GetTotalValue());
         }
     }
 
-    // Har buy/sell ka record
+    // Records the details of every buy or sell operation
     public class Transaction
     {
         public int Id { get; set; }
@@ -104,7 +107,7 @@ namespace TradeBot.Models
 
         public override string ToString()
         {
-            return string.Format("{0:g} | {1} {2} {3} @ ${4:F4} = ${5:F2} (Fee: ${6:F4})",
+            return string.Format("{0:g} | {1} {2} {3} @ ${4:F4} = Total: ${5:F2} (Fee: ${6:F4})",
                 Timestamp, Type, Quantity, AssetSymbol, PricePerUnit, TotalCost, FeeApplied);
         }
     }
@@ -114,7 +117,8 @@ namespace TradeBot.Models
         Buy,
         Sell
     }
-    // Stop Loss ya Take Profit alert
+
+    // Configuration for automated Stop Loss or Take Profit triggers
     public class PriceAlert
     {
         public int Id { get; set; }
@@ -134,29 +138,22 @@ namespace TradeBot.Models
 
         public override string ToString()
         {
-            string typeStr = Type == AlertType.StopLoss
-                ? "Stop Loss"
-                : "Take Profit";
-
-            string condition = Type == AlertType.StopLoss
-                ? "neeche jaye"
-                : "upar jaye";
+            string typeStr = Type == AlertType.StopLoss ? "Stop Loss" : "Take Profit";
+            string direction = Type == AlertType.StopLoss ? "drops to" : "reaches";
 
             return string.Format(
-                "[{0}] {1} — Agar {2} ${3:F2} se {4} toh {5} units sell karo",
+                "[{0}] {1}: If price {2} ${3:F2}, sell {4} units.",
                 typeStr,
                 AssetSymbol,
-                AssetSymbol,
+                direction,
                 TargetPrice,
-                condition,
                 QuantityToSell);
         }
     }
 
-    // Alert ka type
     public enum AlertType
     {
-        StopLoss,    // Price neeche jaye toh sell
-        TakeProfit   // Price upar jaye toh sell
+        StopLoss,   // Triggers sell when price drops below target
+        TakeProfit  // Triggers sell when price rises above target
     }
 }

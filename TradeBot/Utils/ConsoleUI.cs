@@ -20,7 +20,7 @@ namespace TradeBot.Utils
         {
             Console.ForegroundColor = ConsoleColor.Cyan;
             Console.WriteLine("╔══════════════════════════════════════════════════════════╗");
-            Console.WriteLine("║           TradeBot v1.0                                  ║");
+            Console.WriteLine("║            TradeBot v1.0                                 ║");
             Console.WriteLine("║    Console Portfolio Simulator  |  C# .NET Framework     ║");
             Console.WriteLine("╚══════════════════════════════════════════════════════════╝");
             Console.ResetColor();
@@ -35,7 +35,6 @@ namespace TradeBot.Utils
             Console.ResetColor();
         }
 
-        // Prints all portfolio information
         public static void PrintPortfolio(Portfolio portfolio)
         {
             PrintSection("PORTFOLIO OVERVIEW");
@@ -56,8 +55,6 @@ namespace TradeBot.Utils
                 return;
             }
 
-            // POLYMORPHISM: Iterates through all assets in a single loop
-            // Each asset uses its specific ToString() implementation
             Console.ForegroundColor = ConsoleColor.White;
             foreach (Asset asset in assets)
                 Console.WriteLine("  " + asset.ToString());
@@ -66,7 +63,6 @@ namespace TradeBot.Utils
             Console.WriteLine(ThinLine);
         }
 
-        // Prints transaction history
         public static void PrintTransactionHistory(Portfolio portfolio, int limit = 10)
         {
             PrintSection("TRANSACTION HISTORY");
@@ -86,7 +82,6 @@ namespace TradeBot.Utils
 
             foreach (Transaction tx in txs)
             {
-                // Buy entries are green, Sell entries are red
                 Console.ForegroundColor = tx.Type == TransactionType.Buy
                     ? ConsoleColor.Green
                     : ConsoleColor.Red;
@@ -96,7 +91,6 @@ namespace TradeBot.Utils
             Console.ResetColor();
         }
 
-        // Prints live market price updates
         public static void PrintMarketUpdate(List<Asset> assets)
         {
             Console.Clear();
@@ -104,7 +98,6 @@ namespace TradeBot.Utils
             Console.WriteLine("  LIVE MARKET  |  " + DateTime.Now.ToString("HH:mm:ss"));
             Console.ResetColor();
 
-            // POLYMORPHISM: GetMarketUpdate() varies by asset type
             foreach (Asset asset in assets)
             {
                 Console.ForegroundColor = asset is CryptoAsset
@@ -126,8 +119,11 @@ namespace TradeBot.Utils
             Console.WriteLine("  [P] View Portfolio");
             Console.WriteLine("  [AN] Portfolio Analytics");
             Console.WriteLine("  [M] Market Snapshot");
+            Console.WriteLine("  [CH] View Price Chart");
             Console.WriteLine("  [B] Buy Asset");
             Console.WriteLine("  [S] Sell Asset");
+            Console.WriteLine("  [SL] Set Stop Loss / Take Profit");
+            Console.WriteLine("  [VA] View Active Alerts");
             Console.WriteLine("  [A] Add New Asset");
             Console.WriteLine("  [H] Transaction History");
             Console.WriteLine("  [R] Generate Report");
@@ -158,7 +154,6 @@ namespace TradeBot.Utils
             return input != null ? input.Trim() : "";
         }
 
-        // Mask password input with asterisks on the screen
         public static string PromptPassword(string message)
         {
             Console.Write("  " + message + ": ");
@@ -185,7 +180,6 @@ namespace TradeBot.Utils
             return password.ToString();
         }
 
-        // Captures decimal input — re-prompts if input is invalid
         public static decimal PromptDecimal(string message)
         {
             while (true)
@@ -203,7 +197,7 @@ namespace TradeBot.Utils
         public static void PrintSuccess(string message)
         {
             Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine("\n  >> " + message);
+            Console.WriteLine("\n  >> SUCCESS: " + message);
             Console.ResetColor();
             Pause();
         }
@@ -211,14 +205,14 @@ namespace TradeBot.Utils
         public static void PrintError(string message)
         {
             Console.ForegroundColor = ConsoleColor.Red;
-            Console.WriteLine("\n  !! " + message);
+            Console.WriteLine("\n  !! ERROR: " + message);
             Console.ResetColor();
         }
 
         public static void PrintInfo(string message)
         {
             Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.WriteLine("\n  -- " + message);
+            Console.WriteLine("\n  -- INFO: " + message);
             Console.ResetColor();
         }
 
@@ -230,15 +224,13 @@ namespace TradeBot.Utils
             Console.ReadLine();
         }
 
-        // Interactively builds a new asset step by step
         public static Asset BuildAssetInteractively()
         {
-            Console.WriteLine("\n  Asset Type:");
+            Console.WriteLine("\n  Select Asset Type:");
             Console.WriteLine("    [C] Crypto  (e.g., BTC, ETH)");
             Console.WriteLine("    [S] Stock   (e.g., AAPL, MSFT)");
-            Console.Write("  Select type: ");
-            string type = Console.ReadLine();
-            if (type != null) type = type.Trim().ToUpper();
+            Console.Write("  Choice: ");
+            string type = Console.ReadLine()?.Trim().ToUpper();
 
             if (type == "C")
             {
@@ -249,8 +241,7 @@ namespace TradeBot.Utils
                 crypto.GasFee = PromptDecimal("Gas fee per trade (USD)");
                 crypto.NetworkFeePercent = PromptDecimal("Network fee % (e.g., 0.1)");
                 crypto.Blockchain = Prompt("Blockchain (e.g., Ethereum)");
-                string defi = Prompt("Is it DeFi? (y/n)");
-                crypto.IsDefi = defi.ToLower() == "y";
+                crypto.IsDefi = Prompt("Is it DeFi? (y/n)").ToLower() == "y";
                 crypto.Quantity = 0;
                 return crypto;
             }
@@ -269,10 +260,10 @@ namespace TradeBot.Utils
                 return stock;
             }
 
-            PrintError("Invalid type. Please select C or S.");
+            PrintError("Invalid type selection. Please choose C or S.");
             return null;
         }
-        
+
         public static void PrintAnalytics(PortfolioAnalytics analytics)
         {
             PrintSection("PORTFOLIO ANALYTICS");
@@ -280,7 +271,7 @@ namespace TradeBot.Utils
             if (analytics.AssetAnalytics.Count == 0)
             {
                 Console.ForegroundColor = ConsoleColor.DarkGray;
-                Console.WriteLine("  Koi asset nahi hai ya abhi tak koi trade nahi hui.");
+                Console.WriteLine("  No assets found or no trades have been executed yet.");
                 Console.ResetColor();
                 Pause();
                 return;
@@ -291,85 +282,65 @@ namespace TradeBot.Utils
             Console.WriteLine("  OVERALL SUMMARY");
             Console.WriteLine("  " + new string('-', 50));
 
-            // Total Invested
-            Console.ForegroundColor = ConsoleColor.White;
             Console.Write("  Total Invested:      ");
             Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.WriteLine(string.Format("${0:F2}", analytics.TotalInvested));
+            Console.WriteLine($"{analytics.TotalInvested:C2}");
 
-            // Current Value
             Console.ForegroundColor = ConsoleColor.White;
             Console.Write("  Current Value:       ");
             Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.WriteLine(string.Format("${0:F2}", analytics.TotalCurrentValue));
+            Console.WriteLine($"{analytics.TotalCurrentValue:C2}");
 
-            // Total Profit Loss
             Console.ForegroundColor = ConsoleColor.White;
             Console.Write("  Total Profit/Loss:   ");
 
-            // Green agar profit, Red agar loss
             if (analytics.TotalProfitLoss >= 0)
             {
                 Console.ForegroundColor = ConsoleColor.Green;
-                Console.WriteLine(string.Format("+${0:F2} (+{1:F2}%)",
-                    analytics.TotalProfitLoss,
-                    analytics.TotalProfitLossPercent));
+                Console.WriteLine($"+{analytics.TotalProfitLoss:C2} (+{analytics.TotalProfitLossPercent:F2}%)");
             }
             else
             {
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine(string.Format("-${0:F2} ({1:F2}%)",
-                    Math.Abs(analytics.TotalProfitLoss),
-                    analytics.TotalProfitLossPercent));
+                Console.WriteLine($"-{Math.Abs(analytics.TotalProfitLoss):C2} ({analytics.TotalProfitLossPercent:F2}%)");
             }
 
             // ── ASSET WISE BREAKDOWN ──────────────────────────────
             Console.ForegroundColor = ConsoleColor.White;
-            Console.WriteLine("\n  ASSET WISE BREAKDOWN");
+            Console.WriteLine("\n  ASSET BREAKDOWN");
             Console.WriteLine("  " + new string('-', 50));
 
             foreach (var asset in analytics.AssetAnalytics)
             {
-                // Asset naam
-                Console.ForegroundColor = asset.AssetType == "Crypto"
-                    ? ConsoleColor.Magenta
-                    : ConsoleColor.Blue;
-                Console.WriteLine(string.Format("\n  [{0}] {1}",
-                    asset.AssetType, asset.Symbol));
+                Console.ForegroundColor = asset.AssetType == "Crypto" ? ConsoleColor.Magenta : ConsoleColor.Blue;
+                Console.WriteLine($"\n  [{asset.AssetType}] {asset.Symbol}");
 
-                // Invested
                 Console.ForegroundColor = ConsoleColor.White;
                 Console.Write("    Invested:    ");
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine(string.Format("${0:F2}", asset.InvestedAmount));
+                Console.WriteLine($"{asset.InvestedAmount:C2}");
 
-                // Current Value
                 Console.ForegroundColor = ConsoleColor.White;
                 Console.Write("    Current:     ");
                 Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine(string.Format("${0:F2}", asset.CurrentValue));
+                Console.WriteLine($"{asset.CurrentValue:C2}");
 
-                // Profit Loss
                 Console.ForegroundColor = ConsoleColor.White;
                 Console.Write("    P/L:         ");
 
                 if (asset.ProfitLoss >= 0)
                 {
                     Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine(string.Format("+${0:F2} (+{1:F2}%) >>",
-                        asset.ProfitLoss,
-                        asset.ProfitLossPercent));
+                    Console.WriteLine($"+{asset.ProfitLoss:C2} (+{asset.ProfitLossPercent:F2}%) >>");
                 }
                 else
                 {
                     Console.ForegroundColor = ConsoleColor.Red;
-                    Console.WriteLine(string.Format("-${0:F2} ({1:F2}%) <<",
-                        Math.Abs(asset.ProfitLoss),
-                        asset.ProfitLossPercent));
+                    Console.WriteLine($"-{Math.Abs(asset.ProfitLoss):C2} ({asset.ProfitLossPercent:F2}%) <<");
                 }
             }
 
-            // ── BEST AND WORST ────────────────────────────────────
+            // ── PERFORMANCE ────────────────────────────────────
             Console.WriteLine("\n  " + new string('-', 50));
 
             if (analytics.BestPerformer != null)
@@ -377,9 +348,7 @@ namespace TradeBot.Utils
                 Console.ForegroundColor = ConsoleColor.White;
                 Console.Write("  BEST PERFORMER:   ");
                 Console.ForegroundColor = ConsoleColor.Green;
-                Console.WriteLine(string.Format("{0}  +{1:F2}%  >>",
-                    analytics.BestPerformer.Symbol,
-                    analytics.BestPerformer.ProfitLossPercent));
+                Console.WriteLine($"{analytics.BestPerformer.Symbol}  +{analytics.BestPerformer.ProfitLossPercent:F2}%");
             }
 
             if (analytics.WorstPerformer != null)
@@ -387,14 +356,172 @@ namespace TradeBot.Utils
                 Console.ForegroundColor = ConsoleColor.White;
                 Console.Write("  WORST PERFORMER:  ");
                 Console.ForegroundColor = ConsoleColor.Red;
-                Console.WriteLine(string.Format("{0}   {1:F2}%  <<",
-                    analytics.WorstPerformer.Symbol,
-                    analytics.WorstPerformer.ProfitLossPercent));
+                Console.WriteLine($"{analytics.WorstPerformer.Symbol}  {analytics.WorstPerformer.ProfitLossPercent:F2}%");
             }
 
             Console.ResetColor();
             Console.WriteLine();
             Pause();
+        }
+
+        public static string ShowAlertTypeMenu()
+        {
+            PrintSection("STOP LOSS / TAKE PROFIT");
+            Console.WriteLine("  [1] Stop Loss");
+            Console.WriteLine("      → Automatically sell if price drops below target");
+            Console.WriteLine("  [2] Take Profit");
+            Console.WriteLine("      → Automatically sell if price reaches profit target");
+            Console.Write("\n  Select Option: ");
+            string input = Console.ReadLine();
+            return input != null ? input.Trim() : "";
+        }
+
+        public static void PrintActiveAlerts(List<PriceAlert> alerts)
+        {
+            PrintSection("ACTIVE ALERTS");
+
+            if (alerts.Count == 0)
+            {
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.WriteLine("  No active alerts found.");
+                Console.ResetColor();
+                Pause();
+                return;
+            }
+
+            foreach (PriceAlert alert in alerts)
+            {
+                Console.ForegroundColor = alert.Type == AlertType.StopLoss ? ConsoleColor.Red : ConsoleColor.Green;
+                Console.WriteLine($"  [{alert.Id}] {alert.ToString()}");
+            }
+
+            Console.ResetColor();
+            Console.WriteLine();
+            Pause();
+        }
+
+        public static void PrintAlertNotification(string message)
+        {
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine("\n  *** ALERT TRIGGERED: " + message + " ***");
+            Console.ResetColor();
+        }
+
+        public static void PrintPriceChart(string symbol, List<PricePoint> history, decimal highPrice, decimal lowPrice, decimal lastPrice, decimal firstPrice)
+        {
+            PrintSection(symbol + " — PRICE CHART");
+
+            if (history.Count < 2)
+            {
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.WriteLine("  Insufficient data to display chart.");
+                Console.WriteLine("  Please wait for more price updates...");
+                Console.ResetColor();
+                Pause();
+                return;
+            }
+
+            int chartHeight = 10;
+            decimal priceRange = highPrice - lowPrice;
+            if (priceRange == 0) priceRange = 1;
+
+            int[] rows = new int[history.Count];
+            for (int i = 0; i < history.Count; i++)
+            {
+                decimal normalized = (history[i].Price - lowPrice) / priceRange;
+                rows[i] = (int)(normalized * (chartHeight - 1));
+            }
+
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.WriteLine();
+
+            for (int row = chartHeight - 1; row >= 0; row--)
+            {
+                decimal rowPrice = lowPrice + (priceRange * row / (chartHeight - 1));
+                Console.ForegroundColor = ConsoleColor.DarkCyan;
+                Console.Write($"{rowPrice,12:F2} |");
+
+                for (int col = 0; col < history.Count; col++)
+                {
+                    if (rows[col] == row)
+                    {
+                        if (col > 0 && history[col].Price > history[col - 1].Price)
+                        {
+                            Console.ForegroundColor = ConsoleColor.Green;
+                            Console.Write("  *");
+                        }
+                        else if (col > 0 && history[col].Price < history[col - 1].Price)
+                        {
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.Write("  *");
+                        }
+                        else
+                        {
+                            Console.ForegroundColor = ConsoleColor.White;
+                            Console.Write("  *");
+                        }
+                    }
+                    else if (col > 0 && row > Math.Min(rows[col], rows[col - 1]) && row < Math.Max(rows[col], rows[col - 1]))
+                    {
+                        Console.ForegroundColor = ConsoleColor.DarkGray;
+                        Console.Write("  |");
+                    }
+                    else
+                    {
+                        Console.Write("   ");
+                    }
+                }
+                Console.WriteLine();
+            }
+
+            Console.ForegroundColor = ConsoleColor.DarkCyan;
+            Console.Write("             +");
+            for (int i = 0; i < history.Count; i++) Console.Write("---");
+            Console.WriteLine("\n              ");
+            for (int i = 0; i < history.Count; i++) Console.Write($"{i + 1,3}");
+            Console.WriteLine("\n                    (Ticks — 1 tick = 5 seconds)");
+
+            Console.WriteLine("\n" + new string('-', 40));
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.Write("  HIGH:  "); Console.ForegroundColor = ConsoleColor.Green; Console.WriteLine($"{highPrice:C2}");
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.Write("  LOW:   "); Console.ForegroundColor = ConsoleColor.Red; Console.WriteLine($"{lowPrice:C2}");
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.Write("  LAST:  "); Console.ForegroundColor = ConsoleColor.Cyan; Console.WriteLine($"{lastPrice:C2}");
+
+            decimal change = lastPrice - firstPrice;
+            decimal changePercent = firstPrice > 0 ? (change / firstPrice) * 100 : 0;
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.Write("  CHANGE: ");
+            Console.ForegroundColor = change >= 0 ? ConsoleColor.Green : ConsoleColor.Red;
+            Console.WriteLine($"{change:+#.##;-#.##;0.00} ({changePercent:F2}%)");
+
+            Console.ResetColor();
+            Pause();
+        }
+
+        public static string ShowChartSymbolMenu(List<string> symbols)
+        {
+            PrintSection("PRICE CHART — SELECT SYMBOL");
+
+            if (symbols.Count == 0)
+            {
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.WriteLine("  No price data available yet.");
+                Console.WriteLine("  Market simulation is initializing...");
+                Console.ResetColor();
+                Pause();
+                return "";
+            }
+
+            for (int i = 0; i < symbols.Count; i++)
+            {
+                Console.WriteLine($"  [{i + 1}] {symbols[i]}");
+            }
+
+            Console.Write("\n  Enter Symbol (e.g., BTC): ");
+            string input = Console.ReadLine();
+            return input != null ? input.Trim().ToUpper() : "";
         }
     }
 }

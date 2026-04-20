@@ -25,6 +25,9 @@ namespace TradeBot
             MarketSimulator simulator = new MarketSimulator();
             ReportingService reporter = new ReportingService();
             AnalyticsService analyticsService = new AnalyticsService();
+            AlertService alertService = new AlertService(tradingEngine);
+            simulator.SetAlertService(alertService);
+            PriceHistoryService priceHistory = new PriceHistoryService();
 
             // Print Banner
             ConsoleUI.PrintBanner();
@@ -44,7 +47,7 @@ namespace TradeBot
 
                 if (authChoice == "Q")
                 {
-                    Console.WriteLine("  Goodbye!");
+                    Console.WriteLine(" Goodbye!");
                     return;
                 }
                 else if (authChoice == "L")
@@ -155,7 +158,15 @@ namespace TradeBot
 
             // Start Market Simulation
             simulator.Start(portfolio);
+            simulator.OnAlertTriggered += (message) =>
+            {
+                ConsoleUI.PrintAlertNotification(message);
+            };
             ConsoleUI.PrintInfo("Market simulation started! Prices update every 5 seconds.");
+            simulator.OnPriceUpdate += (assets) =>
+            {
+                priceHistory.RecordAllPrices(portfolio);
+            };
 
             // ── MAIN APP LOOP ─────────────────────────────────────
             bool running = true;
@@ -273,6 +284,93 @@ namespace TradeBot
                             analyticsService.GetPortfolioAnalytics(freshPortfolio);
                         ConsoleUI.PrintAnalytics(analytics);
                         break;
+
+                    case "SL":
+                        ConsoleUI.PrintSection("STOP LOSS / TAKE PROFIT");
+
+                        // Select Symbol
+                        string alertSymbol = ConsoleUI.Prompt(
+                            "Symbol (e.g., BTC)").ToUpper();
+
+                        // Select Alert Type
+                        string alertTypeChoice = ConsoleUI.ShowAlertTypeMenu();
+                        AlertType alertType;
+
+                        if (alertTypeChoice == "1")
+                            alertType = AlertType.StopLoss;
+                        else if (alertTypeChoice == "2")
+                            alertType = AlertType.TakeProfit;
+                        else
+                        {
+                            ConsoleUI.PrintError("Invalid choice.");
+                            break;
+                        }
+
+                        // Target price
+                        decimal targetPrice = ConsoleUI.PromptDecimal(
+                            "Target price (USD)");
+
+                        // Quantity 
+                        decimal alertQty = ConsoleUI.PromptDecimal(
+                            "Enter quantity to sell");
+
+                        // Add Alert
+                        Tuple<bool, string> alertResult =
+                            alertService.AddAlert(
+                                freshPortfolio,
+                                alertSymbol,
+                                alertType,
+                                targetPrice,
+                                alertQty);
+
+                        if (alertResult.Item1)
+                            ConsoleUI.PrintSuccess(alertResult.Item2);
+                        else
+                        {
+                            ConsoleUI.PrintError(alertResult.Item2);
+                            ConsoleUI.Pause();
+                        }
+                        break;
+
+                    case "VA":
+                        // View active alerts
+                        List<PriceAlert> activeAlerts =
+                            alertService.GetActiveAlerts(freshPortfolio.Id);
+                        ConsoleUI.PrintActiveAlerts(activeAlerts);
+                        break;
+
+                    case "CH":
+                        // Select Symbol
+                        List<string> availableSymbols = priceHistory.GetAllSymbols();
+                        string chartSymbol = ConsoleUI.ShowChartSymbolMenu(availableSymbols);
+
+                        if (!string.IsNullOrEmpty(chartSymbol))
+                        {
+                            // Get History
+                            List<PricePoint> chartHistory =
+                                priceHistory.GetHistory(chartSymbol);
+
+                            if (chartHistory.Count < 2)
+                            {
+                                ConsoleUI.PrintError(
+                                    "Insufficient data. " +
+                                    "Please wait a moment and try again.");
+                                ConsoleUI.Pause();
+                            }
+                            else
+                            {
+                                // Show Chart
+                                ConsoleUI.PrintPriceChart(
+                                    chartSymbol,
+                                    chartHistory,
+                                    priceHistory.GetHighPrice(chartSymbol),
+                                    priceHistory.GetLowPrice(chartSymbol),
+                                    priceHistory.GetLastPrice(chartSymbol),
+                                    priceHistory.GetFirstPrice(chartSymbol));
+                            }
+                        }
+                        break;
+
                     case "X":
                         simulator.Stop();
                         ConsoleUI.PrintInfo("Logged out successfully. Goodbye, " + currentUser.Username + "!");
