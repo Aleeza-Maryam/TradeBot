@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using TradeBot.Models;
+using TradeBot.Services;
 
 namespace TradeBot.Utils
 {
@@ -123,6 +124,7 @@ namespace TradeBot.Utils
         {
             PrintSection("MAIN MENU  |  User: " + username);
             Console.WriteLine("  [P] View Portfolio");
+            Console.WriteLine("  [AN] Portfolio Analytics");
             Console.WriteLine("  [M] Market Snapshot");
             Console.WriteLine("  [B] Buy Asset");
             Console.WriteLine("  [S] Sell Asset");
@@ -269,6 +271,130 @@ namespace TradeBot.Utils
 
             PrintError("Invalid type. Please select C or S.");
             return null;
+        }
+        
+        public static void PrintAnalytics(PortfolioAnalytics analytics)
+        {
+            PrintSection("PORTFOLIO ANALYTICS");
+
+            if (analytics.AssetAnalytics.Count == 0)
+            {
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.WriteLine("  Koi asset nahi hai ya abhi tak koi trade nahi hui.");
+                Console.ResetColor();
+                Pause();
+                return;
+            }
+
+            // ── OVERALL SUMMARY ───────────────────────────────────
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.WriteLine("  OVERALL SUMMARY");
+            Console.WriteLine("  " + new string('-', 50));
+
+            // Total Invested
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.Write("  Total Invested:      ");
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine(string.Format("${0:F2}", analytics.TotalInvested));
+
+            // Current Value
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.Write("  Current Value:       ");
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine(string.Format("${0:F2}", analytics.TotalCurrentValue));
+
+            // Total Profit Loss
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.Write("  Total Profit/Loss:   ");
+
+            // Green agar profit, Red agar loss
+            if (analytics.TotalProfitLoss >= 0)
+            {
+                Console.ForegroundColor = ConsoleColor.Green;
+                Console.WriteLine(string.Format("+${0:F2} (+{1:F2}%)",
+                    analytics.TotalProfitLoss,
+                    analytics.TotalProfitLossPercent));
+            }
+            else
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine(string.Format("-${0:F2} ({1:F2}%)",
+                    Math.Abs(analytics.TotalProfitLoss),
+                    analytics.TotalProfitLossPercent));
+            }
+
+            // ── ASSET WISE BREAKDOWN ──────────────────────────────
+            Console.ForegroundColor = ConsoleColor.White;
+            Console.WriteLine("\n  ASSET WISE BREAKDOWN");
+            Console.WriteLine("  " + new string('-', 50));
+
+            foreach (var asset in analytics.AssetAnalytics)
+            {
+                // Asset naam
+                Console.ForegroundColor = asset.AssetType == "Crypto"
+                    ? ConsoleColor.Magenta
+                    : ConsoleColor.Blue;
+                Console.WriteLine(string.Format("\n  [{0}] {1}",
+                    asset.AssetType, asset.Symbol));
+
+                // Invested
+                Console.ForegroundColor = ConsoleColor.White;
+                Console.Write("    Invested:    ");
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine(string.Format("${0:F2}", asset.InvestedAmount));
+
+                // Current Value
+                Console.ForegroundColor = ConsoleColor.White;
+                Console.Write("    Current:     ");
+                Console.ForegroundColor = ConsoleColor.Cyan;
+                Console.WriteLine(string.Format("${0:F2}", asset.CurrentValue));
+
+                // Profit Loss
+                Console.ForegroundColor = ConsoleColor.White;
+                Console.Write("    P/L:         ");
+
+                if (asset.ProfitLoss >= 0)
+                {
+                    Console.ForegroundColor = ConsoleColor.Green;
+                    Console.WriteLine(string.Format("+${0:F2} (+{1:F2}%) >>",
+                        asset.ProfitLoss,
+                        asset.ProfitLossPercent));
+                }
+                else
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine(string.Format("-${0:F2} ({1:F2}%) <<",
+                        Math.Abs(asset.ProfitLoss),
+                        asset.ProfitLossPercent));
+                }
+            }
+
+            // ── BEST AND WORST ────────────────────────────────────
+            Console.WriteLine("\n  " + new string('-', 50));
+
+            if (analytics.BestPerformer != null)
+            {
+                Console.ForegroundColor = ConsoleColor.White;
+                Console.Write("  BEST PERFORMER:   ");
+                Console.ForegroundColor = ConsoleColor.Green;
+                Console.WriteLine(string.Format("{0}  +{1:F2}%  >>",
+                    analytics.BestPerformer.Symbol,
+                    analytics.BestPerformer.ProfitLossPercent));
+            }
+
+            if (analytics.WorstPerformer != null)
+            {
+                Console.ForegroundColor = ConsoleColor.White;
+                Console.Write("  WORST PERFORMER:  ");
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine(string.Format("{0}   {1:F2}%  <<",
+                    analytics.WorstPerformer.Symbol,
+                    analytics.WorstPerformer.ProfitLossPercent));
+            }
+
+            Console.ResetColor();
+            Console.WriteLine();
+            Pause();
         }
     }
 }

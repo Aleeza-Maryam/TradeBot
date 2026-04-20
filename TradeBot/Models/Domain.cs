@@ -114,4 +114,49 @@ namespace TradeBot.Models
         Buy,
         Sell
     }
+    // Stop Loss ya Take Profit alert
+    public class PriceAlert
+    {
+        public int Id { get; set; }
+        public int PortfolioId { get; set; }
+        public string AssetSymbol { get; set; }
+        public AlertType Type { get; set; }
+        public decimal TargetPrice { get; set; }
+        public decimal QuantityToSell { get; set; }
+        public bool IsActive { get; set; }
+        public DateTime CreatedAt { get; set; }
+
+        public PriceAlert()
+        {
+            IsActive = true;
+            CreatedAt = DateTime.UtcNow;
+        }
+
+        public override string ToString()
+        {
+            string typeStr = Type == AlertType.StopLoss
+                ? "Stop Loss"
+                : "Take Profit";
+
+            string condition = Type == AlertType.StopLoss
+                ? "neeche jaye"
+                : "upar jaye";
+
+            return string.Format(
+                "[{0}] {1} — Agar {2} ${3:F2} se {4} toh {5} units sell karo",
+                typeStr,
+                AssetSymbol,
+                AssetSymbol,
+                TargetPrice,
+                condition,
+                QuantityToSell);
+        }
+    }
+
+    // Alert ka type
+    public enum AlertType
+    {
+        StopLoss,    // Price neeche jaye toh sell
+        TakeProfit   // Price upar jaye toh sell
+    }
 }

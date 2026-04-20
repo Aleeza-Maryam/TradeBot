@@ -24,6 +24,7 @@ namespace TradeBot
             TradingEngine tradingEngine = new TradingEngine(portfolioRepo, transactionRepo);
             MarketSimulator simulator = new MarketSimulator();
             ReportingService reporter = new ReportingService();
+            AnalyticsService analyticsService = new AnalyticsService();
 
             // Print Banner
             ConsoleUI.PrintBanner();
@@ -267,6 +268,11 @@ namespace TradeBot
                             depositAmt, freshPortfolio.Wallet.Balance));
                         break;
 
+                    case "AN":
+                        PortfolioAnalytics analytics =
+                            analyticsService.GetPortfolioAnalytics(freshPortfolio);
+                        ConsoleUI.PrintAnalytics(analytics);
+                        break;
                     case "X":
                         simulator.Stop();
                         ConsoleUI.PrintInfo("Logged out successfully. Goodbye, " + currentUser.Username + "!");
